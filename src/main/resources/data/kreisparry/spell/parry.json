@@ -1,0 +1,22 @@
+{
+  "school": "spell_power:defense",
+  "tier": 1,
+  "range": 0,
+  "type": "ACTIVE",
+  "active": {
+    "cast": {
+      "duration": 0
+    }
+  },
+  "target": {
+    "type": "CASTER"
+  },
+  "deliver": {
+    "type": "CUSTOM",
+    "delay": 0,
+    "custom": {
+      "handler": "kreisparry:parry"
+    }
+  },
+  "impacts": []
+}
