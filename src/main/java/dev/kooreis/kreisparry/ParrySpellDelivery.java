@@ -5,8 +5,10 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.spell_engine.api.spell.container.SpellContainerHelper;
 import net.spell_engine.api.spell.Spell;
 import net.spell_engine.internals.SpellHelper;
 import org.jetbrains.annotations.Nullable;
@@ -29,8 +31,15 @@ public final class ParrySpellDelivery {
             return true;
         }
 
-        // 0.5 seconds @ 20 TPS
-        ParryState.start(serverPlayer, world.getTime(), 10);
+        // Identify which hand holds the parry spell container (so we can offset particles sensibly).
+        var spellId = spellEntry.getKey().map(key -> key.getValue()).orElse(ParryState.PARRY_SPELL_ID);
+        int handSide = resolveHandSide(serverPlayer, spellId);
+
+        // Open a 0.5s parry window (reject if one is already active).
+        boolean started = ParryState.startIfReady(serverPlayer, world.getTime(), ParryState.WINDOW_TICKS, handSide);
+        if (!started) {
+            return false;
+        }
 
         // Subtle feedback to indicate the parry window is open.
         if (world instanceof ServerWorld serverWorld) {
@@ -46,5 +55,24 @@ public final class ParrySpellDelivery {
         }
 
         return true;
+    }
+
+    private static int resolveHandSide(ServerPlayerEntity player, Identifier spellId) {
+        try {
+            var main = player.getMainHandStack();
+            var mainContainer = SpellContainerHelper.containerFromItemStack(main);
+            if (SpellContainerHelper.contains(mainContainer, spellId)) {
+                return +1;
+            }
+
+            var off = player.getOffHandStack();
+            var offContainer = SpellContainerHelper.containerFromItemStack(off);
+            if (SpellContainerHelper.contains(offContainer, spellId)) {
+                return -1;
+            }
+        } catch (Throwable ignored) {
+            // Spell Engine not present / API changed.
+        }
+        return +1; // default to main hand
     }
 }
