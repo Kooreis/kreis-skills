@@ -1,0 +1,18 @@
+{
+  "parry_v_one": {
+    "sounds": [
+      {
+        "name": "kreisparry:parry_v_one",
+        "stream": false
+      }
+    ]
+  },
+  "parry_v_two": {
+    "sounds": [
+      {
+        "name": "kreisparry:parry_v_two",
+        "stream": false
+      }
+    ]
+  }
+}

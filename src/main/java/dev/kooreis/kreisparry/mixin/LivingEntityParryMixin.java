@@ -49,7 +49,7 @@ public class LivingEntityParryMixin {
             // no-op
         }
 
-        ParryEffects.onParrySuccess(player, kind, window.handSide());
+        ParryEffects.onParrySuccess(player, kind, window.handSide(), amount);
         cir.setReturnValue(false);
         cir.cancel();
     }
