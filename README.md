@@ -1,6 +1,6 @@
 # Kreis Parry (Fabric 1.21.1)
 
-A small standalone mod (`kreisparry`) that adds a **Spell Engine** spell (`kreisparry:parry`) which opens a **0.5s parry window**.
+A small standalone mod (`kreisparry`) that adds a **Spell Engine** spell (`kreisparry:melee_parry` / `kreisparry:magic_parry` / `kreisparry:ranged_parry` / `kreisparry:parry_all`) which opens a **0.5s parry window**.
 
 If you get hit during the window, the hit is **canceled**, a **random parry animation** plays (4 included PlayerAnimator animations), and sparks emit from the player.
 
@@ -22,7 +22,7 @@ Optional (client only):
 /give @p minecraft:diamond_sword[
   spell_engine:spell_container={
     is_proxy:true,
-    spell_ids:["kreisparry:parry"]
+    spell_ids:["kreisparry:melee_parry"]
   }
 ]
 ```

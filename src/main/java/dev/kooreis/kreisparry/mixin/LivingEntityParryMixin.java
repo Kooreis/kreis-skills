@@ -37,17 +37,39 @@ public class LivingEntityParryMixin {
         }
 
         long now = player.getWorld().getTime();
-        var window = ParryState.tryConsumeIfActive(player, now);
+        var window = ParryState.peekIfActive(player, now);
         if (window == null) {
             return;
         }
 
-        // Cancel the incoming hit and trigger parry feedback.
+        // Respect the spell's profile (melee-only, magic-only, or both).
+        if (!window.profile().allows(kind)) {
+            return;
+        }
+
+        // Consume the window (only once) and clear cooldown for the spell that opened it.
+        window = ParryState.consumeIfActive(player, now);
+        if (window == null) {
+            return;
+        }
+
         try {
-            ((SpellCasterEntity) player).getCooldownManager().remove(ParryState.PARRY_SPELL_ID);
+            ((SpellCasterEntity) player).getCooldownManager().remove(window.spellId());
         } catch (Throwable ignored) {
             // no-op
         }
+
+// Knock attacker away on successful parry (~0.75 blocks feel).
+try {
+    var attackerEntity = source.getAttacker();
+    if (attackerEntity instanceof LivingEntity attacker) {
+        double dx = player.getX() - attacker.getX();
+        double dz = player.getZ() - attacker.getZ();
+        attacker.takeKnockback(0.75, dx, dz);
+    }
+} catch (Throwable ignored) {
+    // no-op
+}
 
         ParryEffects.onParrySuccess(player, kind, window.handSide(), amount);
         cir.setReturnValue(false);

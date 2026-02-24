@@ -1,8 +1,10 @@
 package dev.kooreis.kreisparry;
 
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
-import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.Registries;
+import net.minecraft.particle.ParticleType;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -20,8 +22,8 @@ public final class ParryEffects {
     private static final List<Identifier> PARRY_ANIMATIONS = List.of(
             Identifier.of(KreisParryMod.MOD_ID, "two_handed_slash_vertical_right"),
             Identifier.of(KreisParryMod.MOD_ID, "two_handed_slash_vertical_left"),
-            Identifier.of(KreisParryMod.MOD_ID, "two_handed_slash_horizontal_right"),
-            Identifier.of(KreisParryMod.MOD_ID, "two_handed_slash_horizontal_left")
+            Identifier.of(KreisParryMod.MOD_ID, "two_handed_stab_right"),
+            Identifier.of(KreisParryMod.MOD_ID, "two_handed_stab_left")
     );
 
     public static void onParrySuccess(ServerPlayerEntity player, ParryKind kind, int handSide, float parriedDamage) {
@@ -141,100 +143,189 @@ public final class ParryEffects {
     }
 
     private static void spawnParryParticles(ServerWorld world,
-                                           Vec3d origin,
-                                           Vec3d forward,
-                                           Vec3d right,
-                                           Vec3d up,
-                                           ParryKind kind,
-                                           float parriedDamage,
-                                           long seed) {
-        // Switch to a deterministic "math" burst to get crisp line streams like the reference.
-        // Equations (t is our parameter):
-        //   x = (t - floor(t)) * cos(floor(t) * 2.4)
-        //   y = (t - floor(t)) * sin(floor(t) * 3.7)
-        //   z = (t - floor(t)) * cos(floor(t) * 1.1)
-        // Interpreting: each integer i = floor(t) defines a ray direction; frac(t) is progress along the ray.
+                                       Vec3d origin,
+                                       Vec3d forward,
+                                       Vec3d right,
+                                       Vec3d up,
+                                       ParryKind kind,
+                                       float parriedDamage,
+                                       long seed) {
+    // Deterministic "math" rays (thin, low-occlusion): 3 primary lines + sparse outer-edge sparkles.
+    // Equations (i is an integer ray index; u is progress 0..1):
+    //   x = u * cos(i * 2.4)
+    //   y = u * sin(i * 3.7)
+    //   z = u * cos(i * 1.1)
 
-        var rand = new java.util.Random(seed);
+    var rand = new java.util.Random(seed);
 
-        // Slightly different tint per parry kind (still predominantly blue)
-        Vector3f blue = switch (kind) {
-            case MAGIC -> new Vector3f(0.25f, 0.55f, 1.00f);
-            case RANGED -> new Vector3f(0.10f, 0.65f, 1.00f);
-            default -> new Vector3f(0.15f, 0.60f, 1.00f);
-        };
-        var blueDust = new DustParticleEffect(blue, 1.25f);
-        var whiteDust = new DustParticleEffect(new Vector3f(1.0f, 1.0f, 1.0f), 1.0f);
+    // Spell Engine particle ids requested:
+    // - Line + dust-like particles: spell_engine:magic_spark_float
+    // - Accent / "end rod"-like particles: spell_engine:magic_spark_ascend
+    var floatId = Identifier.of("spell_engine", "magic_spark_float");
+    var ascendId = Identifier.of("spell_engine", "magic_spark_ascend");
 
-        world.spawnParticles(ParticleTypes.FLASH, origin.x, origin.y, origin.z, 1, 0, 0, 0, 0);
+    // Color the FLOAT particles: blue for lines, white for a few edge sparkles.
+    Vector3f blue = switch (kind) {
+        case MAGIC -> new Vector3f(0.25f, 0.55f, 1.00f);
+        case RANGED -> new Vector3f(0.10f, 0.65f, 1.00f);
+        default -> new Vector3f(0.15f, 0.60f, 1.00f);
+    };
 
-        float level = clamp01(parriedDamage / 18.0f);
-        double length = 1.9 + level * 1.4;           // flourish outward more with damage
-        int rayCount = 42 + (int) Math.floor(level * 26); // 42..68 rays
-        int steps = 16 + (int) Math.floor(level * 10);    // 16..26 points per ray
+    // 20% bigger than previous iteration (best-effort via TemplateParticleEffect scale when supported).
+    float scale = 1.20f;
 
-        // Blue line streams
-        for (int i = 0; i < rayCount; i++) {
-            double ax = Math.cos(i * 2.4);
-            double ay = Math.sin(i * 3.7);
-            double az = Math.cos(i * 1.1);
+    ParticleEffect lineParticle = resolveScaledParticle(floatId, ParticleTypes.ELECTRIC_SPARK, scale, blue.x, blue.y, blue.z, 1.0f);
+    ParticleEffect whiteFloatParticle = resolveScaledParticle(floatId, ParticleTypes.CRIT, scale, 1.0f, 1.0f, 1.0f, 1.0f);
+    ParticleEffect whiteAscendParticle = resolveScaledParticle(ascendId, ParticleTypes.END_ROD, scale, 1.0f, 1.0f, 1.0f, 1.0f);
 
-            // Normalize direction so all rays have similar length.
-            double mag = Math.sqrt(ax * ax + ay * ay + az * az);
-            if (mag < 1e-6) {
-                continue;
-            }
-            ax /= mag;
-            ay /= mag;
-            az /= mag;
+    // Tiny flash only (avoid screen fill)
+    world.spawnParticles(ParticleTypes.FLASH, origin.x, origin.y, origin.z, 1, 0, 0, 0, 0);
 
-            // Slight random wobble keeps it from looking perfectly uniform.
-            double wobble = 0.03 + level * 0.05;
-            ax += (rand.nextDouble() - 0.5) * wobble;
-            ay += (rand.nextDouble() - 0.5) * wobble;
-            az += (rand.nextDouble() - 0.5) * wobble;
+    float level = clamp01(parriedDamage / 18.0f);
+    double length = 1.45 + level * 0.55;
+    int steps = 14 + (int) Math.floor(level * 6); // 14..20 points per line
 
-            for (int s = 0; s <= steps; s++) {
-                double u = (double) s / (double) steps; // (t - floor(t))
-                double x = u * length * ax;
-                double y = u * length * ay;
-                double z = u * length * az;
+    // 3 lines total
+    int baseI = rand.nextInt(64);
+    int[] rays = new int[] { baseI, baseI + 21, baseI + 42 };
 
-                // Local->world transform (x=right, y=up, z=forward)
-                Vec3d p = origin
-                        .add(right.multiply(x))
-                        .add(up.multiply(y))
-                        .add(forward.multiply(z));
+    for (int idx = 0; idx < rays.length; idx++) {
+        int i = rays[idx];
 
-                // Dense blue line
-                world.spawnParticles(blueDust, p.x, p.y, p.z, 2, 0.003, 0.003, 0.003, 0.0);
+        double ax = Math.cos(i * 2.4);
+        double ay = Math.sin(i * 3.7);
+        double az = Math.cos(i * 1.1);
 
-                // White sparkle accents along the line
-                if ((s % 4) == 0) {
-                    world.spawnParticles(whiteDust, p.x, p.y, p.z, 1, 0.001, 0.001, 0.001, 0.0);
-                }
-            }
+        double mag = Math.sqrt(ax * ax + ay * ay + az * az);
+        if (mag < 1e-6) continue;
+        ax /= mag; ay /= mag; az /= mag;
 
-            Vec3d dirWorld = right.multiply(ax).add(up.multiply(ay)).add(forward.multiply(az));
+        // subtle wobble
+        double wobble = 0.015 + level * 0.02;
+        ax += (rand.nextDouble() - 0.5) * wobble;
+        ay += (rand.nextDouble() - 0.5) * wobble;
+        az += (rand.nextDouble() - 0.5) * wobble;
 
-            // White "star" particles that shoot outward from origin
-            world.spawnParticles(
-                    ParticleTypes.END_ROD,
-                    origin.x,
-                    origin.y,
-                    origin.z,
-                    2,
-                    dirWorld.x * (0.55 + 0.35 * level),
-                    dirWorld.y * (0.55 + 0.35 * level),
-                    dirWorld.z * (0.55 + 0.35 * level),
-                    0.03
-            );
+        // blue line (thin)
+        for (int s = 0; s <= steps; s++) {
+            double u = (double) s / (double) steps;
+            double x = u * length * ax;
+            double y = u * length * ay;
+            double z = u * length * az;
+
+            Vec3d p = origin
+                    .add(right.multiply(x))
+                    .add(up.multiply(y))
+                    .add(forward.multiply(z));
+
+            world.spawnParticles(lineParticle, p.x, p.y, p.z, 1, 0.0015, 0.0015, 0.0015, 0.0);
         }
 
-        // Core spark pop
-        int whitePops = 14 + (int) Math.floor(level * 14);
-        int blueSparks = 22 + (int) Math.floor(level * 26);
-        world.spawnParticles(ParticleTypes.CRIT, origin.x, origin.y, origin.z, whitePops, 0.10, 0.10, 0.10, 0.30);
-        world.spawnParticles(ParticleTypes.ELECTRIC_SPARK, origin.x, origin.y, origin.z, blueSparks, 0.12, 0.12, 0.12, 0.32);
+        // Sparse white sparks near the OUTER edge only
+        for (int j = 0; j < 2; j++) {
+            double u = 0.82 + rand.nextDouble() * 0.18; // outer 18%
+            double x = u * length * ax;
+            double y = u * length * ay;
+            double z = u * length * az;
+
+            Vec3d p = origin
+                    .add(right.multiply(x))
+                    .add(up.multiply(y))
+                    .add(forward.multiply(z));
+
+            world.spawnParticles(whiteFloatParticle, p.x, p.y, p.z, 1, 0.002, 0.002, 0.002, 0.0);
+
+            // a couple of star-like particles at the outer edge
+            Vec3d dirWorld = right.multiply(ax).add(up.multiply(ay)).add(forward.multiply(az)).normalize();
+            world.spawnParticles(
+                    whiteAscendParticle,
+                    p.x,
+                    p.y,
+                    p.z,
+                    1,
+                    dirWorld.x * (0.16 + 0.10 * level),
+                    dirWorld.y * (0.16 + 0.10 * level),
+                    dirWorld.z * (0.16 + 0.10 * level),
+                    0.02
+            );
+        }
+    }
+
+    // Minimal core pop (converted to Spell Engine particles, reduced)
+    int pops = 3 + (int) Math.floor(level * 3);
+    world.spawnParticles(whiteFloatParticle, origin.x, origin.y, origin.z, pops, 0.05, 0.05, 0.05, 0.10);
+    world.spawnParticles(lineParticle, origin.x, origin.y, origin.z, pops + 2, 0.06, 0.06, 0.06, 0.12);
+}
+
+    /**
+     * Looks up a particle id and (best-effort) applies appearance scale + color when the underlying
+     * ParticleEffect supports Spell Engine's TemplateParticleEffect API.
+     *
+     * This uses reflection to avoid hard-linking to client-only Spell Engine classes on dedicated servers.
+     */
+    private static ParticleEffect resolveScaledParticle(Identifier particleId,
+                                                       ParticleEffect fallback,
+                                                       float scale,
+                                                       float r, float g, float b, float a) {
+        ParticleType<?> type;
+        try {
+            type = Registries.PARTICLE_TYPE.get(particleId);
+        } catch (Throwable t) {
+            return fallback;
+        }
+        if (!(type instanceof ParticleEffect effect)) {
+            return fallback;
+        }
+
+        // If it has a copy() method, prefer copy so we don't mutate shared registry objects.
+        Object working = effect;
+        try {
+            var copyMethod = effect.getClass().getMethod("copy");
+            working = copyMethod.invoke(effect);
+        } catch (Throwable ignored) {
+            // no copy() -> use as-is
+        }
+
+        // Try to set appearance.scale and appearance.color (Spell Engine TemplateParticleEffect).
+        try {
+            Object appearance;
+            try {
+                appearance = working.getClass().getMethod("createOrDefaultAppearance").invoke(working);
+            } catch (Throwable ignored) {
+                appearance = working.getClass().getMethod("getAppearance").invoke(working);
+            }
+
+            if (appearance != null) {
+                // scale
+                try {
+                    var scaleField = appearance.getClass().getField("scale");
+                    float base = scaleField.getFloat(appearance);
+                    scaleField.setFloat(appearance, base * scale);
+                } catch (Throwable ignored) { }
+
+                // color
+                try {
+                    var colorField = appearance.getClass().getField("color");
+                    Class<?> colorClass = Class.forName("net.spell_engine.client.util.Color");
+                    Object colorObj;
+                    try {
+                        colorObj = colorClass.getConstructor(float.class, float.class, float.class, float.class).newInstance(r, g, b, a);
+                    } catch (Throwable ignored) {
+                        colorObj = colorClass.getConstructor(float.class, float.class, float.class).newInstance(r, g, b);
+                    }
+                    colorField.set(appearance, colorObj);
+                } catch (Throwable ignored) { }
+
+                try {
+                    // push it back, in case the impl expects it
+                    var setAppearance = working.getClass().getMethod("setAppearance", appearance.getClass());
+                    setAppearance.invoke(working, appearance);
+                } catch (Throwable ignored) { }
+            }
+        } catch (Throwable ignored) {
+            // not a TemplateParticleEffect
+        }
+
+        return (working instanceof ParticleEffect pe) ? pe : fallback;
     }
 }

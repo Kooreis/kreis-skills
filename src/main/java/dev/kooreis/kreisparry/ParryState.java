@@ -13,25 +13,29 @@ import java.util.concurrent.ConcurrentHashMap;
  * Server-side parry window tracker + conditional cooldown.
  *
  * Behaviour:
- * - Cast opens a short parry window.
- * - If a valid hit happens during the window: window is consumed and Spell Engine cooldown is cleared.
- * - If no hit happens: when the window expires, a 2s Spell Engine cooldown is applied.
+ * - Casting opens a short parry window.
+ * - If a valid hit happens during the window:
+ *   - damage is cancelled
+ *   - window is consumed
+ *   - Spell Engine cooldown is cleared (for the spell that opened the window)
+ * - If NO valid hit happens:
+ *   - when the window expires, a 2s Spell Engine cooldown is applied (for the spell that opened the window)
  */
 public final class ParryState {
     private ParryState() {}
 
     public static final int WINDOW_TICKS = 10;        // 0.5s @ 20 TPS
     public static final int FAIL_COOLDOWN_TICKS = 40; // 2.0s @ 20 TPS
-    public static final Identifier PARRY_SPELL_ID = Identifier.of(KreisParryMod.MOD_ID, "parry");
 
     /**
      * @param endTick  inclusive end tick of the parry window
      * @param handSide +1 main hand (right), -1 offhand (left)
+     * @param spellId  the Spell Engine spell id that opened this window (cooldown applies to this id)
+     * @param profile  which damage kinds this window may parry
      */
-    public record Window(long endTick, int handSide) {}
+    public record Window(long endTick, int handSide, Identifier spellId, ParryProfile profile) {}
 
     private static final ConcurrentHashMap<UUID, Window> WINDOW_BY_PLAYER = new ConcurrentHashMap<>();
-
     private static boolean tickingHookRegistered = false;
 
     /**
@@ -48,20 +52,40 @@ public final class ParryState {
     /**
      * Opens a new parry window unless one is already active.
      */
-    public static boolean startIfReady(ServerPlayerEntity player, long currentTick, int durationTicks, int handSide) {
+    public static boolean startIfReady(ServerPlayerEntity player,
+                                       long currentTick,
+                                       int durationTicks,
+                                       int handSide,
+                                       Identifier spellId,
+                                       ParryProfile profile) {
         var uuid = player.getUuid();
         var existing = WINDOW_BY_PLAYER.get(uuid);
         if (existing != null && currentTick <= existing.endTick()) {
             return false; // already active
         }
-        WINDOW_BY_PLAYER.put(uuid, new Window(currentTick + Math.max(0, durationTicks), handSide));
+        WINDOW_BY_PLAYER.put(uuid, new Window(currentTick + Math.max(0, durationTicks), handSide, spellId, profile));
         return true;
+    }
+
+    /**
+     * Returns the current window if active (does not consume).
+     */
+    public static Window peekIfActive(ServerPlayerEntity player, long currentTick) {
+        var window = WINDOW_BY_PLAYER.get(player.getUuid());
+        if (window == null) {
+            return null;
+        }
+        if (currentTick <= window.endTick()) {
+            return window;
+        }
+        WINDOW_BY_PLAYER.remove(player.getUuid());
+        return null;
     }
 
     /**
      * Consumes the current window if active.
      */
-    public static Window tryConsumeIfActive(ServerPlayerEntity player, long currentTick) {
+    public static Window consumeIfActive(ServerPlayerEntity player, long currentTick) {
         var uuid = player.getUuid();
         var window = WINDOW_BY_PLAYER.get(uuid);
         if (window == null) {
@@ -95,11 +119,11 @@ public final class ParryState {
 
             long now = player.getWorld().getTime();
             if (now > window.endTick()) {
-                // Window expired without a parry: apply fail cooldown.
+                // Window expired without a parry: apply fail cooldown for *that spell id*.
                 try {
-                    ((SpellCasterEntity) player).getCooldownManager().set(PARRY_SPELL_ID, FAIL_COOLDOWN_TICKS);
+                    ((SpellCasterEntity) player).getCooldownManager().set(window.spellId(), FAIL_COOLDOWN_TICKS);
                 } catch (Throwable ignored) {
-                    // If Spell Engine isn't present for some reason, just ignore.
+                    // Spell Engine absent or API changed.
                 }
                 WINDOW_BY_PLAYER.remove(uuid);
             }
