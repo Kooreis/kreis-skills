@@ -33,6 +33,20 @@ public final class ParryEffects {
 
         // Knock the player back ~0.5 blocks (visual recoil)
         var forward = player.getRotationVec(1.0f).normalize();
+        // Robust basis (avoid NaNs when looking straight up/down)
+        var right = new Vec3d(-forward.z, 0.0, forward.x);
+        if (right.lengthSquared() < 1.0E-6) {
+            right = new Vec3d(1.0, 0.0, 0.0);
+        } else {
+            right = right.normalize();
+        }
+        var up = right.crossProduct(forward);
+        if (up.lengthSquared() < 1.0E-6) {
+            up = new Vec3d(0.0, 1.0, 0.0);
+        } else {
+            up = up.normalize();
+        }
+
         // takeKnockback subtracts (x,z) internally -> supplying forward pushes backwards
         player.takeKnockback(0.45, forward.x, forward.z);
 
@@ -47,14 +61,28 @@ public final class ParryEffects {
         );
 
         // 2) Particle burst at weapon tip area (~0.48 blocks forward from eye, slight hand offset)
-        var up = new Vec3d(0, 1, 0);
-        var right = forward.crossProduct(up).normalize();
         var origin = player.getEyePos()
                 .add(forward.multiply(0.48))
                 .add(right.multiply(0.18 * handSide))
                 .add(up.multiply(-0.22));
 
-        spawnParryParticles(world, origin, forward, right, up, kind, parriedDamage, player.getRandom().nextLong());
+        if (!isFinite(origin)) {
+            // If math blows up (shouldn't after basis fixes), fall back to eye position.
+            origin = player.getEyePos();
+        }
+
+        // IMPORTANT: Spell Engine's template particles are best spawned client-side.
+        // Spawning them server-side can cause particle packet encode failures depending on
+        // environment/modpack. We broadcast a compact payload and let clients render the burst.
+        KreisParryNetwork.broadcastParryParticles(player,
+                origin,
+                forward,
+                right,
+                up,
+                kind,
+                parriedDamage,
+                player.getRandom().nextLong()
+        );
 
         // 3) Parry sound (custom), with slight pitch randomization.
         // "Reverb" is approximated by scheduling a few delayed echoes. Echo count/length scales with parried damage.
@@ -142,6 +170,10 @@ public final class ParryEffects {
         return Math.max(0.0f, Math.min(1.0f, v));
     }
 
+    private static boolean isFinite(Vec3d v) {
+        return Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z);
+    }
+
     private static void spawnParryParticles(ServerWorld world,
                                        Vec3d origin,
                                        Vec3d forward,
@@ -218,6 +250,10 @@ public final class ParryEffects {
                     .add(up.multiply(y))
                     .add(forward.multiply(z));
 
+            if (!isFinite(p)) {
+                continue;
+            }
+
             world.spawnParticles(lineParticle, p.x, p.y, p.z, 1, 0.0015, 0.0015, 0.0015, 0.0);
         }
 
@@ -233,10 +269,19 @@ public final class ParryEffects {
                     .add(up.multiply(y))
                     .add(forward.multiply(z));
 
+            if (!isFinite(p)) {
+                continue;
+            }
+
             world.spawnParticles(whiteFloatParticle, p.x, p.y, p.z, 1, 0.002, 0.002, 0.002, 0.0);
 
             // a couple of star-like particles at the outer edge
-            Vec3d dirWorld = right.multiply(ax).add(up.multiply(ay)).add(forward.multiply(az)).normalize();
+            Vec3d dirWorld = right.multiply(ax).add(up.multiply(ay)).add(forward.multiply(az));
+            if (!isFinite(dirWorld) || dirWorld.lengthSquared() < 1.0E-8) {
+                dirWorld = forward;
+            } else {
+                dirWorld = dirWorld.normalize();
+            }
             world.spawnParticles(
                     whiteAscendParticle,
                     p.x,
