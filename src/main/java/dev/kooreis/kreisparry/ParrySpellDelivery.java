@@ -32,13 +32,11 @@ public final class ParrySpellDelivery {
         }
 
         // Identify which hand holds the parry spell container (so we can offset particles sensibly).
-        var spellId = spellEntry.getKey().map(key -> key.getValue()).orElse(Identifier.of(KreisParryMod.MOD_ID, "melee_parry"));
+        var spellId = spellEntry.getKey().map(key -> key.getValue()).orElse(ParryState.PARRY_SPELL_ID);
         int handSide = resolveHandSide(serverPlayer, spellId);
 
-        ParryProfile profile = profileFor(spellId);
-
         // Open a 0.5s parry window (reject if one is already active).
-        boolean started = ParryState.startIfReady(serverPlayer, world.getTime(), ParryState.WINDOW_TICKS, handSide, spellId, profile);
+        boolean started = ParryState.startIfReady(serverPlayer, world.getTime(), ParryState.WINDOW_TICKS, handSide);
         if (!started) {
             return false;
         }
@@ -57,18 +55,6 @@ public final class ParrySpellDelivery {
         }
 
         return true;
-    }
-
-    private static ParryProfile profileFor(Identifier spellId) {
-        // Use the id path so this still works even if someone aliases the namespace in dev.
-        String path = spellId.getPath();
-        return switch (path) {
-            case "melee_parry" -> ParryProfile.MELEE_ONLY;
-            case "magic_parry" -> ParryProfile.MAGIC_ONLY;
-            case "ranged_parry" -> ParryProfile.RANGED_ONLY;
-            case "parry_all" -> ParryProfile.ALL;
-            default -> ParryProfile.ALL;
-        };
     }
 
     private static int resolveHandSide(ServerPlayerEntity player, Identifier spellId) {

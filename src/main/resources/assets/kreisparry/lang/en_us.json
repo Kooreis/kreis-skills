@@ -1,10 +1,4 @@
 {
-  "spell.kreisparry.melee_parry.name": "Melee Parry",
-  "spell.kreisparry.melee_parry.description": "Opens a brief parry window. Successfully parrying a melee hit cancels the damage and triggers a parry animation.",
-  "spell.kreisparry.magic_parry.name": "Magic Parry",
-  "spell.kreisparry.magic_parry.description": "Opens a brief parry window. Successfully parrying magic damage cancels the damage and triggers a parry animation.",
-  "spell.kreisparry.ranged_parry.name": "Ranged Parry",
-  "spell.kreisparry.ranged_parry.description": "Opens a brief parry window. Successfully parrying projectile/ranged damage cancels the damage and triggers a parry animation.",
-  "spell.kreisparry.parry_all.name": "Parry (All)",
-  "spell.kreisparry.parry_all.description": "Opens a brief parry window. Successfully parrying melee, magic, or ranged damage cancels the damage and triggers a parry animation."
+  "spell.kreisparry.parry.name": "Parry",
+  "spell.kreisparry.parry.description": "Opens a brief parry window. Getting hit during the window cancels the hit and triggers a parry animation."
 }
