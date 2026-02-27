@@ -1,0 +1,31 @@
+{
+  "spell.kreis-skills.melee_parry.name": "Melee Parry",
+  "spell.kreis-skills.melee_parry.description": "Opens a brief parry window (0.5s). If hit by a melee damage type during the window, the hit is canceled and a random parry animation triggers.",
+
+  "spell.kreis-skills.magic_parry.name": "Magic Parry",
+  "spell.kreis-skills.magic_parry.description": "Opens a brief parry window (0.5s). If hit by a magic damage type during the window, the hit is canceled and a random parry animation triggers.",
+
+  "spell.kreis-skills.ranged_parry.name": "Ranged Parry",
+  "spell.kreis-skills.ranged_parry.description": "Opens a brief parry window (0.5s). If hit by a ranged/projectile damage type during the window, the hit is canceled and a random parry animation triggers.",
+
+  "spell.kreis-skills.parry_all.name": "Parry (All)",
+  "spell.kreis-skills.parry_all.description": "Opens a brief parry window (0.5s). If hit by melee, magic, or ranged/projectile damage types during the window, the hit is canceled and a random parry animation triggers.",
+
+  "spell.kreis-skills.magic_barrier.name": "Magic Barrier",
+  "spell.kreis-skills.magic_barrier.description": "Adds a stackable barrier (max 3). Each stack negates one incoming magic or projectile hit.",
+
+  "spell.kreis-skills.shield_bash.name": "Shield Bash",
+  "spell.kreis-skills.shield_bash.description": "While blocking with a shield, dash forward and become immune to damage during the bash. Enemies hit are knocked back.",
+
+  "spell.kreis-skills.adversio.name": "Adversio",
+  "spell.kreis-skills.adversio.description": "Toggle stance: take 60% more damage from all sources, but deal 30% more melee damage.",
+
+  "spell.kreis-skills.rapid_fire.name": "Rapid Fire",
+  "spell.kreis-skills.rapid_fire.description": "For 10s, reduces ranged_weapon:pull_time by 50% (requires RangedWeaponAPI to have an effect).",
+
+  "spell.kreis-skills.power_shot.name": "Power Shot",
+  "spell.kreis-skills.power_shot.description": "For 10s, increases ranged_weapon:pull_time by 150% but increases ranged_weapon:damage by 1500% (requires RangedWeaponAPI).",
+
+  "spell.kreis-skills.single_slash.name": "Single Slash",
+  "spell.kreis-skills.single_slash.description": "Dash forward and strike all enemies in a cone, dealing 10% of max health and applying Spell Engine stun for 1s."
+}

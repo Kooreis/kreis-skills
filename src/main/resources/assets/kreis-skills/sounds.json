@@ -1,0 +1,18 @@
+{
+  "parry_v_one": {
+    "sounds": [
+      {
+        "name": "kreis-skills:parry_v_one",
+        "stream": false
+      }
+    ]
+  },
+  "parry_v_two": {
+    "sounds": [
+      {
+        "name": "kreis-skills:parry_v_two",
+        "stream": false
+      }
+    ]
+  }
+}

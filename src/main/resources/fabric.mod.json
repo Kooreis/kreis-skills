@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "kreisparry",
+  "id": "kreis-skills",
   "version": "${version}",
-  "name": "Kreis Parry",
-  "description": "Spell Engine powered parry window + Better Combat animations (optional Perception camera shake).",
+  "name": "Kreis Skills",
+  "description": "Spell Engine powered parries + custom weapon skills (optional Perception camera shake; optional RangedWeaponAPI integration).",
   "authors": [
     "kooreis"
   ],
@@ -15,14 +15,14 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "dev.kooreis.kreisparry.KreisParryMod"
+      "dev.kooreis.kreisskills.KreisSkillsMod"
     ],
     "client": [
-      "dev.kooreis.kreisparry.KreisParryClient"
+      "dev.kooreis.kreisskills.KreisSkillsClient"
     ]
   },
   "mixins": [
-    "kreisparry.mixins.json"
+    "kreis-skills.mixins.json"
   ],
   "depends": {
     "minecraft": "1.21.1",
@@ -32,6 +32,7 @@
     "bettercombat": "*"
   },
   "recommends": {
-    "perception": "*"
+    "perception": "*",
+    "ranged_weapon": "*"
   }
 }

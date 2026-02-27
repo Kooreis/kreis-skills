@@ -1,0 +1,17 @@
+{
+  "school": "spell_power:generic",
+  "tier": 1,
+  "range": 0,
+  "type": "ACTIVE",
+  "active": { "cast": { "duration": 0 } },
+  "target": { "type": "CASTER" },
+  "deliver": {
+    "type": "CUSTOM",
+    "delay": 0,
+    "custom": { "handler": "kreis-skills:skill" }
+  },
+  "impacts": [],
+  "cost": {
+    "cooldown": { "duration": 4.0, "haste_affected": true, "hosting_item": true }
+  }
+}
